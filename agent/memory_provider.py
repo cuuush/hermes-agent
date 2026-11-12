@@ -36,6 +36,14 @@ def spawn_context_thread(target: Callable[..., Any], *, name: str, daemon: bool 
 # checkpoint (normalized evidence handoff + strict-mode failure propagation).
 PRE_COMPRESS_CHECKPOINT_API_VERSION = 2
 
+# Also a public capability marker: hosts exposing this constant distinguish an
+# unavailable recall from a successful empty result on the prefetch path.
+PREFETCH_FAILURE_CONTEXT = (
+    "MEMORY UNAVAILABLE: memory could not be checked this turn. "
+    "Do not treat older recalled context as freshly verified. Use the provider's "
+    "memory tools if current information is needed; disclose limited coverage if they fail."
+)
+
 # Default glyph for recall indicators; providers may use their own brand mark.
 INDICATOR_GLYPH = "🧠"
 

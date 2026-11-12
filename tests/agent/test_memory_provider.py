@@ -470,7 +470,7 @@ class TestMemoryManager:
         result = mgr.prefetch_all("query")
         elapsed = time.monotonic() - started
 
-        assert result == "builtin memory"
+        assert result.startswith("builtin memory\n\nMEMORY UNAVAILABLE:")
         assert elapsed < 0.5
         assert external.started.wait(timeout=1.0)
         assert external.prefetch_queries == ["query"]
@@ -479,7 +479,7 @@ class TestMemoryManager:
         result = mgr.prefetch_all("query 2")
         elapsed = time.monotonic() - started
 
-        assert result == "builtin memory"
+        assert result.startswith("builtin memory\n\nMEMORY UNAVAILABLE:")
         assert elapsed < 0.2
         assert external.prefetch_queries == ["query"]
 

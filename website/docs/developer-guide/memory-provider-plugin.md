@@ -206,6 +206,14 @@ workspace; absent or empty cwd remains unpinned.
 | `on_profile_created(profile_name, hermes_home)` | A profile selecting your provider was created (a clone carries `memory.provider`), from the CLI, dashboard or Desktop | Per-profile state: a peer, a host entry |
 | `on_profile_renamed(old_name, new_name, hermes_home)` | That profile was renamed (`hermes_home` is the new directory) | Re-key state stored under the old name |
 
+A successful `prefetch()` returning `""` adds no context. Exceptions, external-call
+timeouts, and skipped calls while a provider is stuck instead deliver a short
+`MEMORY UNAVAILABLE` notice to the model. It does not contain exception details or
+replay a previous result. Providers that suppress unchanged context can detect
+this host behavior through the public `agent.memory_provider.PREFETCH_FAILURE_CONTEXT`
+constant. Older hosts do not expose it and may silently discard failed reads;
+provider instructions must not interpret their silence as confirmed freshness.
+
 The two profile hooks run on an uninitialized instance with that profile's home and its own
 secrets bound: its `.env` plus its configured secret sources (1Password and the like). A key it
 lacks reads as unset: the caller's environment is never used. An exception (`SystemExit` included) is logged and never fails the create or rename. They run inside the

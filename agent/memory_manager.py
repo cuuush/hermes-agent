@@ -25,7 +25,8 @@ from agent.memory_caller_scope import bound_scope, caller_scope, claim_instance,
 from agent.memory_context import StreamingContextScrubber, build_memory_context_block, sanitize_context
 from agent.memory_manager_tools import (inject_memory_provider_tools, memory_provider_tools_enabled,
                                         memory_provider_tools_exposed, normalize_tool_schema)
-from agent.memory_provider import MemoryProvider, PRE_COMPRESS_CHECKPOINT_API_VERSION, ctx_bound, spawn_context_thread
+from agent.memory_provider import (MemoryProvider, PRE_COMPRESS_CHECKPOINT_API_VERSION,
+                                   PREFETCH_FAILURE_CONTEXT, ctx_bound, spawn_context_thread)
 from agent.skill_commands import extract_user_instruction_from_skill_message
 from hermes_constants import hermes_home_key
 from tools.hook_output_spill import get_spill_config, spill_if_oversized
@@ -366,9 +367,17 @@ class MemoryManager:
             return ""
         clean_query = _redact_for_provider(clean_query)
         parts = self._each_provider(
-            "prefetch failed (non-fatal)", lambda p: self._prefetch_provider(p, clean_query, session_id=session_id),
+            "prefetch failed (non-fatal)", lambda p: self._prefetch_context(p, clean_query, session_id=session_id),
         )
         return "\n\n".join(p for p in parts if p and p.strip())
+
+    def _prefetch_context(self, provider: MemoryProvider, query: str, *, session_id: str) -> str:
+        """An exception is unavailable memory, never a successful empty recall."""
+        try:
+            return self._prefetch_provider(provider, query, session_id=session_id)
+        except Exception:
+            logger.debug("Memory provider '%s' prefetch failed", provider.name, exc_info=True)
+            return PREFETCH_FAILURE_CONTEXT
 
     def _prefetch_provider(self, provider: MemoryProvider, query: str, *, session_id: str = "") -> str:
         """Run one provider's prefetch; external providers are bounded by a timeout. A stuck external
@@ -393,7 +402,7 @@ class MemoryManager:
         if skipped:
             logger.debug("Memory provider '%s' prefetch skipped (%d stuck, %d in flight)",
                          provider.name, *skipped[:2])
-            return ""
+            return PREFETCH_FAILURE_CONTEXT
         try:
             thread.start()
         except RuntimeError:
@@ -408,7 +417,7 @@ class MemoryManager:
                 "background (later turns may skip it while the provider stays stuck)", provider.name,
                 self._external_prefetch_timeout,
             )
-            return ""
+            return PREFETCH_FAILURE_CONTEXT
 
         if "error" in result_box:
             raise result_box["error"]
